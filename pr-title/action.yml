@@ -1,0 +1,13 @@
+name: Gantryline PR title
+description: Requires a Conventional Commit title, because it becomes the squash commit and the release note.
+inputs:
+  title:
+    description: Title to check
+    default: ${{ github.event.pull_request.title }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+      run: node "$GITHUB_ACTION_PATH/check.mjs"

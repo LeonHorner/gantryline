@@ -1,0 +1,12 @@
+{
+  "name": "gantryline",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13"
+  },
+  "scripts": {
+    "setup": "npm ci --ignore-scripts --prefix release-plan && npm ci --ignore-scripts --prefix distribute",
+    "test": "node --test test/*.test.mjs"
+  }
+}

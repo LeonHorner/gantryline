@@ -1,0 +1,43 @@
+name: Distribute
+
+# Offers the latest stable release to all projects the GitHub App is installed in.
+on:
+  workflow_dispatch:
+  schedule:
+    # Also brings open pull requests up to date with the main branch of their project.
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distribute
+
+jobs:
+  distribute:
+    name: Distribute
+    # Skipped until the app is set up (docs/setup.md).
+    if: github.ref == 'refs/heads/main' && vars.GANTRYLINE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: distribution
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --prefix distribute
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GANTRYLINE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GANTRYLINE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+      - run: node distribute/run.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
