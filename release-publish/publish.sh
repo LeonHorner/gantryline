@@ -7,14 +7,14 @@ if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]; then
 fi
 tag="v$VERSION"
 
-files=()
+assets=()
 while IFS= read -r file; do
   if [ -z "$file" ]; then continue; fi
   if [ ! -s "${file%%#*}" ]; then
     echo "::error::The release file '${file%%#*}' is missing or empty."
     exit 1
   fi
-  files+=("$file")
+  assets+=("$file")
 done <<< "$FILES"
 
 # gh would silently reuse an existing tag, which may point to another commit.
@@ -27,7 +27,7 @@ fi
 kind=(--latest)
 if [[ "$VERSION" == *-* ]]; then kind=(--prerelease --latest=false); fi
 # The tag belongs to the commit that was built, also when main has moved on.
-gh release create "$tag" ${files[@]+"${files[@]}"} --target "$GITHUB_SHA" --title "$tag" --notes-file "$NOTES_FILE" "${kind[@]}"
+gh release create "$tag" ${assets[@]+"${assets[@]}"} --target "$GITHUB_SHA" --title "$tag" --notes-file "$NOTES_FILE" "${kind[@]}"
 
 if [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" != "$GITHUB_SHA" ]; then
   echo "::error::The tag $tag does not point to $GITHUB_SHA. Inspect the release before using it."
