@@ -96,6 +96,8 @@ jobs:
 
 Merges into `main` do not disturb a running release: it plans, builds and tags the commit it was started for. If the `ci` check of that commit is still running, the release waits for it. See [versions and approvals](docs/versions.md).
 
+`release-plan` stores the notes as `release-notes.md` in the artifact `release-notes`, and `release-publish` takes them from there. To add your own text, such as download links, or to build the notes into your app, change the file in a step after `release-plan` and upload it again under the same name with `overwrite: true`.
+
 ## Skip repeated tests on main
 
 Run `reuse-checks` in the CI workflow for `pull_request` and `push`, and name the jobs that `main` may skip. Jobs that `main` needs anyway, such as publishing images, stay without the condition.

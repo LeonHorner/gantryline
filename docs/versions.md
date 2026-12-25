@@ -6,7 +6,7 @@
 | --- | --- |
 | `fix: …`, `perf: …` | patch |
 | `feat: …` | minor, needs `allow-minor` |
-| `feat!: …` or a `BREAKING CHANGE` footer | major, needs `allow-major` |
+| `feat!: …` or a `BREAKING CHANGE:` footer in capitals | major, needs `allow-major` |
 | everything else | none |
 
 The first release is v1.0.0; its approval follows from the largest change so far. Betas need the same approval as stable releases.
