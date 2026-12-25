@@ -56,7 +56,8 @@ export async function compare(client, name) {
 
   const differs = Object.entries(REPOSITORY).filter(([key, value]) => repository[key] !== value);
   if (differs.length > 0) {
-    change(differs.map(([key, value]) => `${key}: ${repository[key]} -> ${value}`).join('\n'), 'PATCH', path, Object.fromEntries(differs));
+    // GitHub accepts some of these only together, such as the message of a squash commit with its title.
+    change(differs.map(([key, value]) => `${key}: ${repository[key]} -> ${value}`).join('\n'), 'PATCH', path, REPOSITORY);
   }
 
   await whenAvailable('Rules for actions', async () => {
