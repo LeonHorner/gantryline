@@ -6,7 +6,11 @@ import { pathToFileURL } from 'node:url';
 import semanticRelease from 'semantic-release';
 import { assertApproved, channelNotes, channelVersion } from './rules.mjs';
 
-const conventional = { preset: 'conventionalcommits' };
+const conventional = {
+  preset: 'conventionalcommits',
+  // By default any spelling counts, so a line of ordinary text could cause a major release.
+  parserOpts: { notesPattern: keywords => new RegExp(`^(${keywords}):[ \\t]+(.+)$`, 'u') },
+};
 
 /** Always a dry run: nothing is tagged before the builds exist. */
 export async function plan(options) {

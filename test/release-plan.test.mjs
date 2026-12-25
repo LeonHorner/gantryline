@@ -67,6 +67,22 @@ test('plans a stable release from the commits since the last one', async t => {
   assert.doesNotMatch(result.notes, /first/u);
 });
 
+test('only a breaking change footer in capitals causes a major release', async t => {
+  const repo = repository(t);
+  repo.commit('feat: first', 'v1.0.0');
+  repo.commit('fix: explain\n\nBreaking change: this is only prose');
+  const patch = await repo.plan({ CHANNEL: 'stable' });
+  assert.equal(patch.version, '1.0.1');
+  assert.doesNotMatch(patch.notes, /BREAKING CHANGES/u);
+
+  for (const [footer, text] of [['BREAKING CHANGE', 'old data is lost'], ['BREAKING-CHANGE', 'old settings are lost']]) {
+    repo.commit(`fix: replace\n\n${footer}: ${text}`);
+    const major = await repo.plan({ CHANNEL: 'stable', ALLOW_MAJOR: 'true' });
+    assert.equal(major.version, '2.0.0');
+    assert.match(major.notes, new RegExp(`BREAKING CHANGES[^]*${text}`, 'u'));
+  }
+});
+
 test('plans betas with approval and with their own heading', async t => {
   const repo = repository(t);
   repo.commit('feat: first', 'v1.0.0');

@@ -4,8 +4,11 @@ set -euo pipefail
 
 idle=0
 while true; do
+  # A workflow that skips the check, for example because it was started by hand for something
+  # else, leaves a newer result that says nothing about the commit.
   state=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-    -f check_name="$CI_CHECK" -f filter=latest --jq '.check_runs[0].conclusion // "pending"')
+    -f check_name="$CI_CHECK" -f filter=all -f per_page=100 \
+    --jq '[.check_runs[] | select(.conclusion != "skipped")] | max_by(.id).conclusion // "pending"')
   if [ "$state" = success ]; then exit 0; fi
   if [ "$state" != pending ]; then
     echo "::error::The check '$CI_CHECK' for $GITHUB_SHA is '$state'. Release again once it has succeeded on main."
