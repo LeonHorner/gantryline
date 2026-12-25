@@ -7,6 +7,18 @@ const PATH = '/repos/owner/project';
 const failure = status => Object.assign(new Error(`GitHub answered with status ${status}.`), { status });
 const check = context => ({ context, integration_id: 15368 });
 
+// Always sent together, because GitHub rejects the squash message without the squash title.
+const merging = {
+  allow_squash_merge: true,
+  allow_merge_commit: false,
+  allow_rebase_merge: false,
+  allow_auto_merge: true,
+  allow_update_branch: true,
+  delete_branch_on_merge: true,
+  squash_merge_commit_title: 'PR_TITLE',
+  squash_merge_commit_message: 'PR_BODY',
+};
+
 /** A repository that meets the standard. Tests change what they are about; a number is an error status. */
 function standard() {
   return {
@@ -14,14 +26,7 @@ function standard() {
       permissions: { admin: true },
       visibility: 'public',
       default_branch: 'main',
-      allow_squash_merge: true,
-      allow_merge_commit: false,
-      allow_rebase_merge: false,
-      allow_auto_merge: true,
-      allow_update_branch: true,
-      delete_branch_on_merge: true,
-      squash_merge_commit_title: 'PR_TITLE',
-      squash_merge_commit_message: 'PR_BODY',
+      ...merging,
       security_and_analysis: { secret_scanning: { status: 'enabled' }, secret_scanning_push_protection: { status: 'enabled' } },
     },
     [`${PATH}/contents/.github/gantryline.yml`]: 404,
@@ -82,7 +87,7 @@ test('a repository that meets the standard needs no change, and its own rules ar
   assert.deepEqual(await run(standard()), { sent: [], unavailable: [], labels: [] });
 });
 
-test('sets only the settings that differ', async () => {
+test('changes only the areas that differ', async () => {
   const answers = standard();
   Object.assign(answers[PATH], { squash_merge_commit_message: 'BLANK', allow_update_branch: false });
   answers[PATH].security_and_analysis.secret_scanning_push_protection.status = 'disabled';
@@ -95,7 +100,7 @@ test('sets only the settings that differ', async () => {
   answers[`${PATH}/code-scanning/default-setup`] = { state: 'not-configured', languages: [] };
   const { sent, labels } = await run(answers);
   assert.deepEqual(sent, [
-    ['PATCH', '', { allow_update_branch: true, squash_merge_commit_message: 'PR_BODY' }],
+    ['PATCH', '', merging],
     ['PUT', '/actions/permissions', { enabled: true, allowed_actions: 'selected', sha_pinning_required: true }],
     ['PUT', '/actions/permissions/workflow', { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false }],
     ['PUT', '/immutable-releases', undefined],
@@ -166,7 +171,7 @@ test('names what GitHub does not offer for the repository and goes on', async ()
   answers[`${PATH}/rulesets?includes_parents=false&per_page=100`] = 403;
   delete answers[`${PATH}/private-vulnerability-reporting`];
   const { sent, unavailable } = await run(answers);
-  assert.deepEqual(sent, [['PATCH', '', { allow_auto_merge: true }]]);
+  assert.deepEqual(sent, [['PATCH', '', merging]]);
   assert.deepEqual(unavailable, ['Secret scanning by GitHub', 'CodeQL', 'Rulesets']);
 });
 
