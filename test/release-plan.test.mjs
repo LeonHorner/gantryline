@@ -22,7 +22,7 @@ test('betas count up per base version', () => {
   assert.equal(channelVersion('beta', '1.0.0', [], []), '1.0.0-beta.1');
   assert.equal(channelVersion('beta', '1.1.0', tags, ['v1.0.0']), '1.1.0-beta.11');
   assert.throws(() => channelVersion('beta', '1.1.0', tags, ['v1.1.0-beta.10']), /already published/u);
-  assert.throws(() => channelVersion('nightly', '1.1.0', [], []), /Unsupported release channel/u);
+  assert.throws(() => channelVersion('nightly', '1.1.0', [], []), /must be stable or beta/u);
 });
 
 // Runs the real semantic-release against a local repository.
