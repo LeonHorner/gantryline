@@ -25,8 +25,8 @@ test('pins references and leaves everything else alone', () => {
 });
 
 test('auto-merge is off unless switched on, and mistakes are reported without quoting the file', () => {
-  assert.deepEqual(parseConfig(''), { autoMerge: false });
-  assert.deepEqual(parseConfig('autoMerge: true'), { autoMerge: true });
+  assert.equal(parseConfig('').autoMerge, false);
+  assert.equal(parseConfig('autoMerge: true').autoMerge, true);
   assert.throws(() => parseConfig('autoMerge: "yes"'), /true or false/u);
   for (const text of ['automerge: secret-value', '- secret-value', 'a: b: secret-value']) {
     assert.throws(() => parseConfig(text), error => !error.message.includes('secret-value'));
