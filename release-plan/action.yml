@@ -5,14 +5,17 @@ inputs:
     description: stable or beta
     required: true
   allow-minor:
-    description: Approves a minor release (stable only)
+    description: Approves a minor release
     default: 'false'
   allow-major:
-    description: Approves a major release and the first stable release (stable only)
+    description: Approves a major release
     default: 'false'
   ci-check:
     description: Name of the check that must have succeeded for the commit
     default: ci
+  ci-timeout-minutes:
+    description: How long to wait for a check that is still running
+    default: '30'
 outputs:
   version:
     description: Version to publish, for example 1.2.0 or 1.2.0-beta.1
@@ -20,9 +23,6 @@ outputs:
   base-version:
     description: The same version without the beta suffix
     value: ${{ steps.plan.outputs.base-version }}
-  notes-file:
-    description: Path of the generated release notes
-    value: ${{ steps.plan.outputs.notes-file }}
 runs:
   using: composite
   steps:
@@ -31,18 +31,14 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         CI_CHECK: ${{ inputs.ci-check }}
+        CI_TIMEOUT_MINUTES: ${{ inputs.ci-timeout-minutes }}
         TRIGGERING_ACTOR: ${{ github.triggering_actor }}
       run: |
         if [ "$GITHUB_REF" != refs/heads/main ] || [ "$TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
           echo "::error::Only the repository owner releases, and only from main."
           exit 1
         fi
-        conclusion=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-          -f check_name="$CI_CHECK" -f filter=latest --jq '.check_runs[0].conclusion // "pending"')
-        if [ "$conclusion" != success ]; then
-          echo "::error::The check '$CI_CHECK' for $GITHUB_SHA is '$conclusion'. Release again once it has succeeded on main."
-          exit 1
-        fi
+        bash "$GITHUB_ACTION_PATH/require-ci.sh"
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '26'
@@ -53,8 +49,15 @@ runs:
       id: plan
       shell: bash
       env:
-        GITHUB_TOKEN: ${{ github.token }}
         CHANNEL: ${{ inputs.channel }}
         ALLOW_MINOR: ${{ inputs.allow-minor }}
         ALLOW_MAJOR: ${{ inputs.allow-major }}
       run: node "$GITHUB_ACTION_PATH/run.mjs"
+    # release-publish reads the notes from here, also when it runs in another job.
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: release-notes
+        path: ${{ steps.plan.outputs.notes-file }}
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 7

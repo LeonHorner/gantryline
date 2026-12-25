@@ -17,6 +17,10 @@ jobs:
     name: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # find the run of the merged pull request
+      pull-requests: read # find the merged pull request
     env:
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
@@ -25,16 +29,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - id: reuse
+        uses: ./reuse-checks
+        with:
+          jobs: ci
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.reuse.outputs.reused != 'true'
         with:
           node-version: '26'
           cache: npm
           cache-dependency-path: '*/package-lock.json'
-      - run: npm run setup
-      - run: npm test
-      - name: Check the shell script
-        run: shellcheck release-publish/publish.sh
+      - run: npm run setup && npm test
+        if: steps.reuse.outputs.reused != 'true'
+      - name: Check the shell scripts
+        if: steps.reuse.outputs.reused != 'true'
+        run: shellcheck release-plan/*.sh release-publish/*.sh
       - name: Scan the full history for secrets
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           cd "$RUNNER_TEMP"

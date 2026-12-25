@@ -13,6 +13,8 @@ const gh = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$CALLS"
 case "$*" in
   *matching-refs*) printf '%s' "$EXISTING" ;;
+  "run download"*)
+    if [ "$5" = app ] || [ "$5" = release-notes ]; then mkdir -p "$7"; echo content > "$7/$5.zip"; else exit 1; fi ;;
   *commits/*) printf '%s' "$TAG_COMMIT" ;;
 esac
 `;
@@ -21,14 +23,13 @@ function publish(t, env) {
   const directory = mkdtempSync(join(tmpdir(), 'gantryline-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   writeFileSync(join(directory, 'gh'), gh, { mode: 0o755 });
-  writeFileSync(join(directory, 'app.zip'), 'app');
   const calls = join(directory, 'calls');
   const { status, stdout } = spawnSync('bash', [script], {
     cwd: directory,
     encoding: 'utf8',
     env: {
       PATH: directory + delimiter + process.env.PATH, CALLS: calls, EXISTING: '', TAG_COMMIT: 'abc', GITHUB_SHA: 'abc',
-      GITHUB_STEP_SUMMARY: join(directory, 'summary'), GH_REPO: 'owner/project', NOTES_FILE: 'notes.md', FILES: '', VERSION: '1.2.0', ...env,
+      GITHUB_STEP_SUMMARY: join(directory, 'summary'), GH_REPO: 'owner/project', GITHUB_RUN_ID: '7', FILES: '', VERSION: '1.2.0', ...env,
     },
   });
   let create = '';
@@ -39,9 +40,9 @@ function publish(t, env) {
 }
 
 test('publishes the built commit as the latest release', t => {
-  const { status, create } = publish(t, { FILES: 'app.zip#The app\n' });
+  const { status, create } = publish(t, { FILES: 'app/app.zip#The app\n' });
   assert.equal(status, 0);
-  assert.equal(create, 'release create v1.2.0 app.zip#The app --target abc --title v1.2.0 --notes-file notes.md --latest');
+  assert.equal(create, 'release create v1.2.0 app/app.zip#The app --target abc --title v1.2.0 --notes-file release-notes/release-notes.md --latest');
 });
 
 test('publishes a beta as a pre-release', t => {
@@ -49,7 +50,7 @@ test('publishes a beta as a pre-release', t => {
 });
 
 test('publishes nothing for an existing tag, a missing file or a wrong version', t => {
-  for (const env of [{ EXISTING: 'refs/tags/v1.2.0' }, { FILES: 'missing.zip' }, { VERSION: '1.2' }, { VERSION: '' }]) {
+  for (const env of [{ EXISTING: 'refs/tags/v1.2.0' }, { FILES: 'app/missing.zip' }, { FILES: 'missing/app.zip' }, { VERSION: '1.2' }, { VERSION: '' }]) {
     const { status, create } = publish(t, env);
     assert.deepEqual([status, create], [1, ''], JSON.stringify(env));
   }

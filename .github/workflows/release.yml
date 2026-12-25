@@ -9,11 +9,11 @@ on:
         options: [stable, beta]
         default: stable
       allow_minor:
-        description: Approve a minor release (stable only)
+        description: Approve a minor release
         type: boolean
         default: true
       allow_major:
-        description: Approve a major release, also needed for the first v1.0.0 (stable only)
+        description: Approve a major release
         type: boolean
         default: false
 
@@ -27,7 +27,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40 # waits up to 30 minutes for a running CI
     permissions:
       contents: write # create the tag and the GitHub Release
       checks: read # read the CI result of the commit
@@ -46,7 +46,6 @@ jobs:
       - uses: ./release-publish
         with:
           version: ${{ steps.plan.outputs.version }}
-          notes-file: ${{ steps.plan.outputs.notes-file }}
       - name: Start the distribution
         # A release created with the workflow token does not trigger other workflows by itself.
         if: inputs.channel == 'stable'
