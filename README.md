@@ -35,7 +35,64 @@ Projects keep their own workflows and call these actions, so the names of their 
          - uses: LeonHorner/gantryline/pr-title@<commit> # v1.0.0
    ```
 
-2. For releases, use [this repository's own workflow](.github/workflows/release.yml) as the example. Replace `./release-plan` and `./release-publish` with pinned references, put your build and your own checks between them, and drop the last step. Nothing is published unless all of them succeed. Merges into `main` do not disturb a running release: it plans, builds and tags the commit it was started for.
+2. Add the release. The project's own checks and builds run between the plan and the publication; nothing is published unless all of them succeed.
+
+   ```yaml
+   name: Release
+
+   on:
+     workflow_dispatch:
+       inputs:
+         channel: { type: choice, options: [beta, stable], default: beta }
+         allow_minor: { type: boolean, default: true }
+         allow_major: { type: boolean, default: false }
+
+   permissions:
+     contents: read
+
+   concurrency:
+     group: release
+
+   jobs:
+     plan:
+       runs-on: ubuntu-24.04
+       permissions:
+         contents: read
+         checks: read # read the CI result of the commit
+       outputs:
+         version: ${{ steps.plan.outputs.version }}
+       steps:
+         - uses: actions/checkout@<commit> # v7.0.1
+           with:
+             fetch-depth: 0
+             persist-credentials: false
+         - id: plan
+           uses: LeonHorner/gantryline/release-plan@<commit> # v1.0.0
+           with:
+             channel: ${{ inputs.channel }}
+             allow-minor: ${{ inputs.allow_minor }}
+             allow-major: ${{ inputs.allow_major }}
+
+     build:
+       needs: plan
+       # Your checks and builds for needs.plan.outputs.version. Upload the files with
+       # actions/upload-artifact, here as the artifact "app".
+
+     publish:
+       needs: [plan, build]
+       runs-on: ubuntu-24.04
+       permissions:
+         contents: write # create the tag and the GitHub Release
+         actions: read # download the files of this run
+       steps:
+         - uses: LeonHorner/gantryline/release-publish@<commit> # v1.0.0
+           with:
+             version: ${{ needs.plan.outputs.version }}
+             files: |
+               app/app.zip#The app
+   ```
+
+   Merges into `main` do not disturb a running release: it plans, builds and tags the commit it was started for. [How versions are derived and approved](docs/releasing.md) applies to every project.
 
 3. To receive updates, add `.github/gantryline.yml`:
 

@@ -5,10 +5,10 @@ inputs:
     description: stable or beta
     required: true
   allow-minor:
-    description: Approves a minor release (stable only)
+    description: Approves a minor release
     default: 'false'
   allow-major:
-    description: Approves a major release and the first stable release (stable only)
+    description: Approves a major release
     default: 'false'
   ci-check:
     description: Name of the check that must have succeeded for the commit
@@ -20,9 +20,6 @@ outputs:
   base-version:
     description: The same version without the beta suffix
     value: ${{ steps.plan.outputs.base-version }}
-  notes-file:
-    description: Path of the generated release notes
-    value: ${{ steps.plan.outputs.notes-file }}
 runs:
   using: composite
   steps:
@@ -57,3 +54,11 @@ runs:
         ALLOW_MINOR: ${{ inputs.allow-minor }}
         ALLOW_MAJOR: ${{ inputs.allow-major }}
       run: node "$GITHUB_ACTION_PATH/run.mjs"
+    # release-publish reads the notes from here, also when it runs in another job.
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: release-notes
+        path: ${{ steps.plan.outputs.notes-file }}
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 7

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { test } from 'node:test';
 import { plan } from '../release-plan/plan.mjs';
-import { assertApproved, channelVersion, releaseType } from '../release-plan/rules.mjs';
+import { assertApproved, channelVersion } from '../release-plan/rules.mjs';
 
 test('minor and major releases need their own approval, patch releases none', () => {
   const none = { ALLOW_MINOR: 'false', ALLOW_MAJOR: 'false' };
@@ -15,11 +15,6 @@ test('minor and major releases need their own approval, patch releases none', ()
   assert.throws(() => assertApproved('major', { ...none, ALLOW_MINOR: 'true' }), /allow_major/u);
   assert.throws(() => assertApproved('minor', {}), /allow_minor/u);
   assert.throws(() => assertApproved(undefined, { ALLOW_MINOR: 'true', ALLOW_MAJOR: 'true' }), /Unsupported/u);
-});
-
-test('the first stable release counts as major', () => {
-  assert.equal(releaseType({ type: 'minor' }, {}), 'major');
-  assert.equal(releaseType({ type: 'minor' }, { version: '1.0.0' }), 'minor');
 });
 
 test('betas count up per base version', () => {
@@ -72,13 +67,14 @@ test('plans a stable release from the commits since the last one', async t => {
   assert.doesNotMatch(result.notes, /first/u);
 });
 
-test('plans betas without approval and with their own heading', async t => {
+test('plans betas with approval and with their own heading', async t => {
   const repo = repository(t);
   repo.commit('feat: first', 'v1.0.0');
   repo.commit('feat!: replace', 'v2.0.0-beta.1');
-  await assert.rejects(repo.plan({ CHANNEL: 'beta' }), /already published/u);
+  await assert.rejects(repo.plan({ CHANNEL: 'beta', ALLOW_MAJOR: 'true' }), /already published/u);
   repo.commit('fix: repair');
-  const result = await repo.plan({ CHANNEL: 'beta' });
+  await assert.rejects(repo.plan({ CHANNEL: 'beta', ALLOW_MINOR: 'true' }), /allow_major/u);
+  const result = await repo.plan({ CHANNEL: 'beta', ALLOW_MAJOR: 'true' });
   assert.deepEqual([result.version, result.baseVersion], ['2.0.0-beta.2', '2.0.0']);
   assert.match(result.notes, /^## 2\.0\.0-beta\.2\n/u);
 });

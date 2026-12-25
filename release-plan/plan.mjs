@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import semanticRelease from 'semantic-release';
-import { assertApproved, channelNotes, channelVersion, releaseType } from './rules.mjs';
+import { assertApproved, channelNotes, channelVersion } from './rules.mjs';
 
 const conventional = { preset: 'conventionalcommits' };
 
@@ -40,9 +40,8 @@ async function planFrom(cwd, { cwd: checkout, env: { GH_TOKEN, GITHUB_TOKEN, ...
   );
   if (!result) throw new Error('Nothing to release: no feat, fix or perf since the last release.');
 
-  const { lastRelease, nextRelease } = result;
-  // A beta does not settle the version yet, so only a stable release needs the approval.
-  if (env.CHANNEL === 'stable') assertApproved(releaseType(nextRelease, lastRelease), env);
+  const { nextRelease } = result;
+  assertApproved(nextRelease.type, env);
   const tags = (...filter) =>
     execFileSync('git', ['tag', '--list', 'v*', ...filter], { cwd, encoding: 'utf8' }).split('\n').filter(Boolean);
   const version = channelVersion(env.CHANNEL, nextRelease.version, tags(), tags('--points-at', 'HEAD'));

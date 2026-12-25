@@ -11,7 +11,7 @@ The version follows from the pull request titles since the last release:
 | `feat!: …` or a `BREAKING CHANGE` footer | major, needs `allow_major` |
 | everything else | none |
 
-The first release is v1.0.0 and needs `allow_major`.
+The first release is v1.0.0; its approval follows from the largest change so far. Betas need the same approval as stable releases.
 
 - **stable** creates the release and then offers it to all connected projects.
 - **beta** creates a pre-release such as `v1.1.0-beta.1`. It is not distributed; pin it by hand in one project to try it.

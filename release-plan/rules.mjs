@@ -1,6 +1,3 @@
-/** Size of the release for the approval: the very first stable release counts as major. */
-export const releaseType = (nextRelease, lastRelease) => (lastRelease?.version ? nextRelease.type : 'major');
-
 /** Patch releases need no approval. A missing value never approves anything. */
 export function assertApproved(type, { ALLOW_MINOR, ALLOW_MAJOR }) {
   if (!['patch', 'minor', 'major'].includes(type)) throw new Error(`Unsupported release type: ${type}`);
