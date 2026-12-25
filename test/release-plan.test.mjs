@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { plan } from '../release-plan/plan.mjs';
 import { assertApproved, channelVersion, releaseType } from '../release-plan/rules.mjs';
 
@@ -46,10 +45,17 @@ function repository(t) {
       if (tag) git('tag', tag);
       git('push', '--tags', 'origin', 'HEAD:main');
     },
+    // Someone merges after the release has checked out its commit.
+    mergeElsewhere(message) {
+      const other = join(directory, 'other');
+      execFileSync('git', ['clone', remote, other], { stdio: 'pipe' });
+      git('-C', other, 'commit', '--allow-empty', '-m', message);
+      git('-C', other, 'push', 'origin', 'HEAD:main');
+    },
     plan(env) {
       const silent = () => new Writable({ write: (_chunk, _encoding, done) => done() });
       const ci = { GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch' };
-      return plan({ cwd, repositoryUrl: pathToFileURL(remote).href, env: { PATH: process.env.PATH, ...ci, ...env }, stdout: silent(), stderr: silent() });
+      return plan({ cwd, repositoryUrl: 'https://github.com/owner/project.git', env: { PATH: process.env.PATH, ...ci, ...env }, stdout: silent(), stderr: silent() });
     },
   };
 }
@@ -75,6 +81,17 @@ test('plans betas without approval and with their own heading', async t => {
   const result = await repo.plan({ CHANNEL: 'beta' });
   assert.deepEqual([result.version, result.baseVersion], ['2.0.0-beta.2', '2.0.0']);
   assert.match(result.notes, /^## 2\.0\.0-beta\.2\n/u);
+});
+
+test('a merge during the release neither stops nor changes it', async t => {
+  const repo = repository(t);
+  repo.commit('feat: first', 'v1.0.0');
+  repo.commit('fix: repair');
+  repo.mergeElsewhere('feat!: replace');
+  const { version, notes } = await repo.plan({ CHANNEL: 'stable' });
+  assert.equal(version, '1.0.1');
+  assert.doesNotMatch(notes, /replace/u);
+  assert.match(notes, /https:\/\/github\.com\/owner\/project\/compare\/v1\.0\.0\.\.\.v1\.0\.1/u);
 });
 
 test('refuses a release without releasable changes', async t => {

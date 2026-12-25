@@ -35,7 +35,7 @@ Projects keep their own workflows and call these actions, so the names of their 
          - uses: LeonHorner/gantryline/pr-title@<commit> # v1.0.0
    ```
 
-2. For releases, use [this repository's own workflow](.github/workflows/release.yml) as the example. Replace `./release-plan` and `./release-publish` with pinned references, put your build between them, and drop the last step.
+2. For releases, use [this repository's own workflow](.github/workflows/release.yml) as the example. Replace `./release-plan` and `./release-publish` with pinned references, put your build and your own checks between them, and drop the last step. Nothing is published unless all of them succeed. Merges into `main` do not disturb a running release: it plans, builds and tags the commit it was started for.
 
 3. To receive updates, add `.github/gantryline.yml`:
 
