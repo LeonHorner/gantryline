@@ -1,0 +1,7 @@
+name: Gantryline secret scan
+description: Fails when the checked-out history contains credentials. Findings are masked in the log.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"
