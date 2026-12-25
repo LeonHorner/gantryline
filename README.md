@@ -1,6 +1,6 @@
 # Gantryline
 
-Release flow and pull request checks for GitHub repositories, as ready-made actions. Your project keeps its own workflows, builds and checks, and calls the parts it needs.
+Release flow and pull request checks for GitHub repositories, as ready-made actions, and shared rules for coding agents. Your project keeps its own workflows, builds and checks, and takes the parts it needs.
 
 ## What it offers
 
@@ -127,9 +127,21 @@ jobs:
 
 The required check has to accept skipped jobs and needs `reuse` as well. If the content differs, or in any doubt, all jobs run. This needs squash merges that keep the pull request number in the title.
 
+## Rules and skills for coding agents
+
+The folder [`shared`](shared) contains rules and skills that do not depend on a language or framework. Copy what you want to use:
+
+| From | To | Purpose |
+| --- | --- | --- |
+| [`rules.md`](shared/rules.md) | `AGENTS.md`, between `<!-- gantryline:start -->` and `<!-- gantryline:end -->` | Git, pull requests, checks and workflow security |
+| [`skills/<name>`](shared/skills) | `.agents/skills/<name>` | Implementing issues, testing, UX design and usability reviews |
+| [`sync-skills.mjs`](shared/sync-skills.mjs) | `.agents/sync-skills.mjs` | Makes the skills available to Claude Code; run it with `--check` in your CI |
+
+Add a `PROJECT.md` next to each shared skill with what is special in your project, such as test commands or your users' top tasks. The shared text then stays unchanged, and a newer version can simply replace it. Your own rules in `AGENTS.md` stand outside the markers and win over the shared ones.
+
 ## Stay up to date
 
-Dependabot proposes new versions as pull requests. Add this to `.github/dependabot.yml`:
+Dependabot proposes new versions of the actions as pull requests. Rules and skills are copies; compare them with the [latest release](../../releases/latest) from time to time. Add this to `.github/dependabot.yml`:
 
 ```yaml
 version: 2
