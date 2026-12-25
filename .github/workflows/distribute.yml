@@ -1,6 +1,7 @@
 name: Distribute
 
-# Offers the latest stable release to all projects the GitHub App is installed in.
+# Offers the latest stable release to the maintainer's own projects, in which the GitHub App is
+# installed and .github/gantryline.yml exists. Everyone else gets updates through Dependabot.
 on:
   workflow_dispatch:
   schedule:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   distribute:
     name: Distribute
-    # Skipped until the app is set up (docs/setup.md).
+    # Skipped in copies of this repository that have no app.
     if: github.ref == 'refs/heads/main' && vars.GANTRYLINE_APP_CLIENT_ID != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
