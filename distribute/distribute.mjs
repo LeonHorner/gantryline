@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { syncProject } from './sync.mjs';
 
 /** Offers the latest stable release to every project the app is installed in. */
-export async function distribute({ self, app, repository, bot, log = console.log, wait = sleep }) {
+export async function distribute({ self, app, repository, bot, shared, log = console.log, wait = sleep }) {
   const latest = await self.find(`/repos/${repository}/releases/latest`);
   if (!latest) {
     log('There is no stable release yet.');
@@ -18,7 +18,7 @@ export async function distribute({ self, app, repository, bot, log = console.log
     // The log of this public repository must not reveal private projects.
     const name = project.private ? `Private project ${(privateProjects += 1)}` : project.full_name;
     try {
-      log(`${name}: ${await syncProject(app, project, release, { bot, wait })}`);
+      log(`${name}: ${await syncProject(app, project, release, { bot, shared, wait })}`);
     } catch (error) {
       ok = false;
       log(`::error::${name}: ${error.message}`);

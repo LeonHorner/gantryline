@@ -1,13 +1,14 @@
 import { parseConfig, updateReferences } from './project.mjs';
+import { sharedChanges } from './shared.mjs';
 
 export const BRANCH = 'gantryline/update';
 const CONFIG = '.github/gantryline.yml';
-const WORKFLOWS = '.github/workflows';
+const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
 
 const decode = ({ content }) => Buffer.from(content, 'base64').toString('utf8');
 
 /** Brings one project to the released version through a pull request. Returns what happened. */
-export async function syncProject(github, project, release, { bot, wait }) {
+export async function syncProject(github, project, release, { bot, shared, wait }) {
   const repo = `/repos/${project.full_name}`;
   const main = project.default_branch;
   const configFile = await github.find(`${repo}/contents/${CONFIG}?ref=${encodeURIComponent(main)}`);
@@ -15,7 +16,7 @@ export async function syncProject(github, project, release, { bot, wait }) {
   const { autoMerge } = parseConfig(decode(configFile));
 
   const base = (await github.request('GET', `${repo}/git/ref/heads/${main}`)).object.sha;
-  const changes = await changedWorkflows(github, repo, base, release);
+  const changes = await changedFiles(github, repo, base, release, shared);
   const [open] = await github.request('GET', `${repo}/pulls?state=open&base=${encodeURIComponent(main)}&head=${project.owner.login}:${BRANCH}`);
   if (changes.length === 0) {
     if (!open) return 'up to date';
@@ -36,16 +37,19 @@ export async function syncProject(github, project, release, { bot, wait }) {
     : 'pull request waits for a person, auto-merge is not available';
 }
 
-async function changedWorkflows(github, repo, base, release) {
-  const entries = (await github.find(`${repo}/contents/${WORKFLOWS}?ref=${base}`)) ?? [];
-  const changes = [];
-  for (const { type, path, sha } of entries) {
-    if (type !== 'file' || !/\.ya?ml$/u.test(path)) continue;
-    const before = decode(await github.request('GET', `${repo}/git/blobs/${sha}`));
+async function changedFiles(github, repo, base, release, shared) {
+  const { tree, truncated } = await github.request('GET', `${repo}/git/trees/${base}?recursive=1`);
+  if (truncated) throw new Error('GitHub does not list all files of the project.');
+  const blobs = new Map(tree.filter(({ type }) => type === 'blob').map(({ path, sha }) => [path, sha]));
+  const read = async path => (blobs.has(path) ? decode(await github.request('GET', `${repo}/git/blobs/${blobs.get(path)}`)) : undefined);
+
+  const changes = await sharedChanges(read, shared, release.repository);
+  for (const path of [...blobs.keys()].filter(path => WORKFLOW.test(path))) {
+    const before = await read(path);
     const content = updateReferences(before, release);
-    if (content !== before) changes.push({ path, mode: '100644', type: 'blob', content });
+    if (content !== before) changes.push({ path, content });
   }
-  return changes;
+  return changes.map(change => ({ ...change, mode: '100644', type: 'blob' }));
 }
 
 /** Keeps one commit on top of main, so projects that require an up-to-date branch can merge it. */
@@ -83,7 +87,7 @@ async function enableAutoMerge(github, pullRequestId, wait) {
 
 const description = ({ repository, tag }) => `## Summary
 
-Updates the shared workflow parts to [${tag}](https://github.com/${repository}/releases/tag/${tag}).
+Updates the shared workflow parts, agent rules and skills to [${tag}](https://github.com/${repository}/releases/tag/${tag}).
 
 ## Validation
 

@@ -3,12 +3,16 @@ import { test } from 'node:test';
 import { distribute } from '../distribute/distribute.mjs';
 import { createClient } from '../distribute/github.mjs';
 import { parseConfig, updateReferences } from '../distribute/project.mjs';
+import { updateRules } from '../distribute/shared.mjs';
 
 const REPOSITORY = 'LeonHorner/gantryline';
 const release = { repository: REPOSITORY, sha: 'a'.repeat(40), tag: 'v1.1.0' };
 const BOT = 'gantryline[bot]';
 const OLD = `      - uses: LeonHorner/gantryline/pr-title@${'b'.repeat(40)} # v1.0.0\n`;
 const NEW = `      - uses: LeonHorner/gantryline/pr-title@${release.sha} # v1.1.0\n`;
+
+const skill = (text, name = 'testing') => `---\nname: ${name}\ndescription: ${text}\n---\n<!-- Shared skill from https://github.com/${REPOSITORY}. -->\n${text}\n`;
+const rules = text => `# Project\n\n<!-- gantryline:start (note) -->\n${text}\n<!-- gantryline:end -->\n\n## Own rules\n`;
 
 test('pins references and leaves everything else alone', () => {
   const update = text => updateReferences(text, release);
@@ -30,8 +34,8 @@ test('auto-merge is off unless switched on, and mistakes are reported without qu
 });
 
 /** A small GitHub with one project, enough for the calls of the distribution. */
-function createGitHub({ config, workflow = OLD, isPrivate = false, autoMergeWorks = true } = {}) {
-  const files = { '.github/workflows/pr-title.yml': workflow, 'README.md': OLD };
+function createGitHub({ config, workflow = OLD, more = {}, isPrivate = false, autoMergeWorks = true } = {}) {
+  const files = { '.github/workflows/pr-title.yml': workflow, 'README.md': OLD, ...more };
   if (config !== undefined) files['.github/gantryline.yml'] = config;
   const trees = [files];
   const commits = { base: { tree: 0, parents: [], login: 'someone' } };
@@ -51,8 +55,8 @@ function createGitHub({ config, workflow = OLD, isPrivate = false, autoMergeWork
     }
     const path = pathname.replace('/repos/owner/project/', '');
     const main = trees[commits[state.refs.main].tree];
-    if (method === 'GET' && path === 'contents/.github/workflows') {
-      return Object.keys(main).filter(name => name.startsWith('.github/workflows/')).map(name => ({ type: 'file', path: name, sha: encodeURIComponent(name) }));
+    if (method === 'GET' && path.startsWith('git/trees/')) {
+      return { truncated: false, tree: Object.keys(main).map(name => ({ type: 'blob', path: name, sha: encodeURIComponent(name) })) };
     }
     if (method === 'GET' && path.startsWith('contents/')) {
       const text = main[path.slice('contents/'.length)];
@@ -101,11 +105,13 @@ function createGitHub({ config, workflow = OLD, isPrivate = false, autoMergeWork
   return { state, app: { request, find, graphql } };
 }
 
+const shared = { rules: '## New rules\n', script: 'new script', skills: new Map([['testing', skill('new')], ['other', skill('new', 'other')]]) };
+
 const self = tag => ({ find: async () => tag && { tag_name: tag }, request: async () => ({ sha: release.sha }) });
 
 async function run({ app }, latest = release.tag) {
   const lines = [];
-  const ok = await distribute({ self: self(latest), app, repository: REPOSITORY, bot: BOT, log: line => lines.push(line), wait: async () => {} });
+  const ok = await distribute({ self: self(latest), app, repository: REPOSITORY, bot: BOT, shared, log: line => lines.push(line), wait: async () => {} });
   return { ok, log: lines.join('\n') };
 }
 
@@ -119,6 +125,33 @@ test('opens a pull request that merges itself', async () => {
   assert.equal(filesOf(github, 'gantryline/update')['.github/workflows/pr-title.yml'], NEW);
   assert.equal(filesOf(github, 'gantryline/update')['README.md'], OLD);
   assert.equal(filesOf(github, 'main')['.github/workflows/pr-title.yml'], OLD);
+});
+
+test('updates the shared rules and skills a project contains, and nothing else', async () => {
+  const github = createGitHub({
+    config: '',
+    workflow: NEW,
+    more: { 'AGENTS.md': rules('old'), '.agents/sync-skills.mjs': 'old script', '.agents/skills/testing/SKILL.md': skill('old'), '.agents/skills/testing/PROJECT.md': 'mine' },
+  });
+  const before = filesOf(github, 'main');
+  await run(github);
+  const { '.claude/skills/testing/SKILL.md': pointer, ...after } = filesOf(github, 'gantryline/update');
+  assert.match(pointer, /^---\nname: testing\ndescription: new\n---/u);
+  assert.deepEqual(after, {
+    ...before,
+    'AGENTS.md': rules('\n## New rules\n'),
+    '.agents/sync-skills.mjs': 'new script',
+    '.agents/skills/testing/SKILL.md': skill('new'),
+  });
+  github.state.refs.main = github.state.refs['gantryline/update'];
+  assert.match((await run(github)).log, /up to date/u);
+});
+
+test('keeps the own rules and skills of a project', async () => {
+  const more = { 'AGENTS.md': '# Own rules\n', '.agents/skills/testing/SKILL.md': '---\nname: testing\ndescription: own\n---\n' };
+  const github = createGitHub({ config: '', workflow: NEW, more });
+  assert.match((await run(github)).log, /up to date/u);
+  for (const text of ['<!-- gantryline:start -->\nno end', rules('a') + rules('b')]) assert.equal(updateRules(text, shared), text);
 });
 
 test('leaves the merge to a person unless auto-merge is switched on and available', async () => {
