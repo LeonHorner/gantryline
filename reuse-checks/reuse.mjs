@@ -12,7 +12,7 @@ export async function describeCommit(sha, api) {
  * @param commit the pushed commit
  * @param before the commit main pointed to before the push
  * @param workflow file name of the workflow
- * @param jobs names of the jobs that would be skipped
+ * @param jobs names of the jobs that would be skipped, a matrix job without its values
  * @param api returns the JSON answer for a path below the repository
  * @returns the run to reuse, or the reason why there is none
  */
@@ -39,12 +39,15 @@ export async function findReusableRun({ commit, before, workflow, jobs }, api) {
   if (!artifacts.some(artifact => artifact.name === name)) return none(`#${number} was tested with other content`);
 
   const { jobs: results } = await api(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
-  const conclusion = job => results.find(result => result.name === job)?.conclusion;
-  const failed = jobs.filter(job => !['success', 'skipped'].includes(conclusion(job)));
+  // A matrix job has several results, or a single one with an unresolved name if it was skipped.
+  const conclusions = job => results
+    .filter(({ name }) => name === job || name.startsWith(`${job} (`))
+    .map(result => result.conclusion);
+  const failed = jobs.filter(job => conclusions(job).length === 0 || conclusions(job).some(result => !['success', 'skipped'].includes(result)));
   if (failed.length > 0) return none(`#${number} has no successful result for ${failed.join(', ')}`);
 
   // A job that the pull request did not need is only covered by the commit before it.
-  const skipped = jobs.filter(job => conclusion(job) === 'skipped');
+  const skipped = jobs.filter(job => conclusions(job).includes('skipped'));
   if (skipped.length > 0 && (await latestRun('push', commit.parent))?.conclusion !== 'success') {
     return none(`#${number} skipped ${skipped.join(', ')}, and the commit before it has no successful run`);
   }

@@ -2,7 +2,7 @@ name: Gantryline reuse checks
 description: Tells a push to main whether the merged pull request already tested exactly the same content, so that its jobs need not run again.
 inputs:
   jobs:
-    description: Names of the jobs that main skips when the result is reused, one per line
+    description: Names of the jobs that main skips when the result is reused, one per line. A matrix job is named without its values, for example Build for Build (linux).
     required: true
 outputs:
   reused:
