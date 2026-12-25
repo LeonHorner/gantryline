@@ -56,3 +56,7 @@ The app only reaches projects of the account it belongs to. In other accounts, l
 - [Set up the distribution](docs/setup.md)
 - [Release a new version](docs/releasing.md)
 - [Rules for changes](AGENTS.md)
+
+## License
+
+[Apache License 2.0](LICENSE). Whoever passes on Gantryline or a modified version has to keep the license and the credit in [NOTICE](NOTICE), and has to mark changed files.
