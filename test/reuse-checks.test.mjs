@@ -61,6 +61,16 @@ test('covers a job that the pull request skipped only by a successful commit bef
   }
 });
 
+test('covers every variant of a matrix job', async () => {
+  const jobs = ['Build'];
+  assert.equal(await reuses({ results: { 'Build (win)': 'success', 'Build (linux)': 'success' } }, { jobs }), true);
+  assert.equal(await reuses({ results: { 'Build (win)': 'success', 'Build (linux)': 'failure' } }, { jobs }), false);
+  assert.equal(await reuses({ results: { 'Builds': 'success' } }, { jobs }), false);
+  const skipped = { 'Build (${{ matrix.platform }})': 'skipped' };
+  assert.equal(await reuses({ results: skipped }, { jobs }), true);
+  assert.equal(await reuses({ results: skipped, parentRuns: [] }, { jobs }), false);
+});
+
 test('uses only the newest run of the pull request', async () => {
   for (const pullRuns of [[], [run(5, 'success'), run(6, 'failure')], [run(5, 'success'), run(6, null)]]) {
     assert.equal(await reuses({ pullRuns }), false);
