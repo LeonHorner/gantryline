@@ -10,6 +10,7 @@ Release flow and pull request checks for GitHub repositories, as ready-made acti
 | [`release-plan`](release-plan/action.yml) | Determines the next version and its notes, and stops a release that is not allowed or has not passed CI. |
 | [`release-publish`](release-publish/action.yml) | Creates the tag and the GitHub Release with its files in one step. |
 | [`reuse-checks`](reuse-checks/action.yml) | Lets `main` skip jobs when the merged pull request has already tested exactly the same content. |
+| [`secret-scan`](secret-scan/action.yml) | Fails when a commit contains credentials, such as tokens or private keys. |
 
 Every action works on its own. Pin the commit of the [latest release](../../releases/latest) instead of `<commit>`.
 
@@ -126,6 +127,24 @@ jobs:
 ```
 
 The required check has to accept skipped jobs and needs `reuse` as well. If the content differs, or in any doubt, all jobs run. This needs squash merges that keep the pull request number in the title.
+
+## Find leaked credentials
+
+`secret-scan` runs [gitleaks](https://github.com/gitleaks/gitleaks) on everything that is checked out, so check out the full history. It needs a Linux x64 runner.
+
+```yaml
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@<commit> # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: LeonHorner/gantryline/secret-scan@<commit> # v1.2.0
+```
+
+Revoke a real credential before you remove it, because it stays readable in the history. Put the fingerprint of a false positive from the log into `.gitleaksignore`. Your own rules go into `.gitleaks.toml`.
 
 ## Rules and skills for coding agents
 
