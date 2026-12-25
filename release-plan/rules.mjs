@@ -12,7 +12,7 @@ export function assertApproved(type, { ALLOW_MINOR, ALLOW_MAJOR }) {
 /** The version to publish: the base itself, or its next beta number. */
 export function channelVersion(channel, base, tags, headTags) {
   if (channel === 'stable') return base;
-  if (channel !== 'beta') throw new Error(`Unsupported release channel: ${channel}`);
+  if (channel !== 'beta') throw new Error('The release channel must be stable or beta.');
   const prefix = `v${base}-beta.`;
   const number = tag => (tag.startsWith(prefix) && /^\d+$/u.test(tag.slice(prefix.length)) ? Number(tag.slice(prefix.length)) : 0);
   const published = headTags.find(tag => number(tag) > 0);
