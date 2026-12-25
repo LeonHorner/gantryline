@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { distribute } from '../distribute/distribute.mjs';
 import { createClient } from '../distribute/github.mjs';
 import { parseConfig, updateReferences } from '../distribute/project.mjs';
-import { updateRules } from '../distribute/shared.mjs';
+import { updateBlock } from '../distribute/shared.mjs';
 
 const REPOSITORY = 'LeonHorner/gantryline';
 const release = { repository: REPOSITORY, sha: 'a'.repeat(40), tag: 'v1.1.0' };
@@ -105,7 +105,7 @@ function createGitHub({ config, workflow = OLD, more = {}, isPrivate = false, au
   return { state, app: { request, find, graphql } };
 }
 
-const shared = { rules: '## New rules\n', script: 'new script', skills: new Map([['testing', skill('new')], ['other', skill('new', 'other')]]) };
+const shared = { rules: '## New rules\n', template: '## New template\n', script: 'new script', skills: new Map([['testing', skill('new')], ['other', skill('new', 'other')]]) };
 
 const self = tag => ({ find: async () => tag && { tag_name: tag }, request: async () => ({ sha: release.sha }) });
 
@@ -127,11 +127,11 @@ test('opens a pull request that merges itself', async () => {
   assert.equal(filesOf(github, 'main')['.github/workflows/pr-title.yml'], OLD);
 });
 
-test('updates the shared rules and skills a project contains, and nothing else', async () => {
+test('updates the shared rules, template and skills a project contains, and nothing else', async () => {
   const github = createGitHub({
     config: '',
     workflow: NEW,
-    more: { 'AGENTS.md': rules('old'), '.agents/sync-skills.mjs': 'old script', '.agents/skills/testing/SKILL.md': skill('old'), '.agents/skills/testing/PROJECT.md': 'mine' },
+    more: { 'AGENTS.md': rules('old'), '.github/pull_request_template.md': rules('old'), '.agents/sync-skills.mjs': 'old script', '.agents/skills/testing/SKILL.md': skill('old'), '.agents/skills/testing/PROJECT.md': 'mine' },
   });
   const before = filesOf(github, 'main');
   await run(github);
@@ -140,6 +140,7 @@ test('updates the shared rules and skills a project contains, and nothing else',
   assert.deepEqual(after, {
     ...before,
     'AGENTS.md': rules('\n## New rules\n'),
+    '.github/pull_request_template.md': rules('\n## New template\n'),
     '.agents/sync-skills.mjs': 'new script',
     '.agents/skills/testing/SKILL.md': skill('new'),
   });
@@ -147,11 +148,11 @@ test('updates the shared rules and skills a project contains, and nothing else',
   assert.match((await run(github)).log, /up to date/u);
 });
 
-test('keeps the own rules and skills of a project', async () => {
-  const more = { 'AGENTS.md': '# Own rules\n', '.agents/skills/testing/SKILL.md': '---\nname: testing\ndescription: own\n---\n' };
+test('keeps the own rules, template and skills of a project', async () => {
+  const more = { 'AGENTS.md': '# Own rules\n', '.github/pull_request_template.md': '## Own template\n', '.agents/skills/testing/SKILL.md': '---\nname: testing\ndescription: own\n---\n' };
   const github = createGitHub({ config: '', workflow: NEW, more });
   assert.match((await run(github)).log, /up to date/u);
-  for (const text of ['<!-- gantryline:start -->\nno end', rules('a') + rules('b')]) assert.equal(updateRules(text, shared), text);
+  for (const text of ['<!-- gantryline:start -->\nno end', rules('a') + rules('b')]) assert.equal(updateBlock(text, 'new'), text);
 });
 
 test('leaves the merge to a person unless auto-merge is switched on and available', async () => {

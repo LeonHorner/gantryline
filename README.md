@@ -148,15 +148,16 @@ Revoke a real credential before you remove it, because it stays readable in the 
 
 ## Rules and skills for coding agents
 
-The folder [`shared`](shared) contains rules and skills that do not depend on a language or framework. Copy what you want to use:
+The folder [`shared`](shared) contains rules, skills and a pull request template that do not depend on a language or framework. Copy what you want to use:
 
 | From | To | Purpose |
 | --- | --- | --- |
 | [`rules.md`](shared/rules.md) | `AGENTS.md`, between `<!-- gantryline:start -->` and `<!-- gantryline:end -->` | Git, pull requests, checks and workflow security |
+| [`pull_request_template.md`](shared/pull_request_template.md) | `.github/pull_request_template.md`, between the same markers | Summary, test cases, validation and open points |
 | [`skills/<name>`](shared/skills) | `.agents/skills/<name>` | Implementing issues, testing, UX design and usability reviews |
 | [`sync-skills.mjs`](shared/sync-skills.mjs) | `.agents/sync-skills.mjs` | Makes the skills available to Claude Code; run it with `--check` in your CI |
 
-Add a `PROJECT.md` next to each shared skill with what is special in your project, such as test commands or your users' top tasks. The shared text then stays unchanged, and a newer version can simply replace it. Your own rules in `AGENTS.md` stand outside the markers and win over the shared ones.
+Add a `PROJECT.md` next to each shared skill with what is special in your project, such as test commands or your users' top tasks. The shared text then stays unchanged, and a newer version can simply replace it. Your own rules in `AGENTS.md` and your own sections of the pull request template stand outside the markers; your rules win over the shared ones.
 
 ## Repository settings
 
@@ -188,7 +189,7 @@ Require a check only once it runs on every pull request, otherwise nothing can b
 
 ## Stay up to date
 
-Dependabot proposes new versions of the actions as pull requests. Rules and skills are copies; compare them with the [latest release](../../releases/latest) from time to time. Add this to `.github/dependabot.yml`:
+Dependabot proposes new versions of the actions as pull requests. Rules, skills and the pull request template are copies; compare them with the [latest release](../../releases/latest) from time to time. Add this to `.github/dependabot.yml`:
 
 ```yaml
 version: 2
