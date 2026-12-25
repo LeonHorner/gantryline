@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: [/release-plan, /distribute]
+    schedule:
+      interval: weekly
+    commit-message:
+      # Projects run these tools, so an update has to reach them as a release.
+      prefix: fix
+      include: scope
+    groups:
+      tools:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directories: [/, /release-plan]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']

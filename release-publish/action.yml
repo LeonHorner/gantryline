@@ -1,0 +1,23 @@
+name: Gantryline release publish
+description: Creates the tag and the GitHub Release for the commit of this workflow run.
+inputs:
+  version:
+    description: Version from the release plan
+    required: true
+  notes-file:
+    description: File with the release notes
+    required: true
+  files:
+    description: Files to attach, one per line, optionally as path#label
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        VERSION: ${{ inputs.version }}
+        NOTES_FILE: ${{ inputs.notes-file }}
+        FILES: ${{ inputs.files }}
+      run: bash "$GITHUB_ACTION_PATH/publish.sh"
