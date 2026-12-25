@@ -27,7 +27,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40 # waits up to 30 minutes for a running CI
     permissions:
       contents: write # create the tag and the GitHub Release
       checks: read # read the CI result of the commit

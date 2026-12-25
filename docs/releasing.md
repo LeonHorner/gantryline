@@ -1,6 +1,6 @@
 # Release a new version
 
-Releases are started by the repository owner: **Actions > Release > Run workflow** on `main`. The commit needs a successful `ci` check.
+Releases are started by the repository owner: **Actions > Release > Run workflow** on `main`. The commit needs a successful `ci` check. A release that is started while `ci` is running waits for it, at most 30 minutes.
 
 The version follows from the pull request titles since the last release:
 

@@ -7,6 +7,7 @@ Shared release flow and pull request checks for GitHub repositories, maintained 
 | Action | Purpose |
 | --- | --- |
 | [`pr-title`](pr-title/action.yml) | Requires a Conventional Commit title, because releases derive the version from it. |
+| [`reuse-checks`](reuse-checks/action.yml) | Lets `main` skip jobs when the merged pull request has already tested exactly the same content. |
 | [`release-plan`](release-plan/action.yml) | Determines the next version and its notes, and stops a release that is not allowed or has not passed CI. |
 | [`release-publish`](release-publish/action.yml) | Creates the tag and the GitHub Release with its files in one step. |
 
@@ -56,6 +57,7 @@ Projects keep their own workflows and call these actions, so the names of their 
    jobs:
      plan:
        runs-on: ubuntu-24.04
+       timeout-minutes: 40 # waits up to 30 minutes for a running CI
        permissions:
          contents: read
          checks: read # read the CI result of the commit
@@ -94,7 +96,34 @@ Projects keep their own workflows and call these actions, so the names of their 
 
    Merges into `main` do not disturb a running release: it plans, builds and tags the commit it was started for. [How versions are derived and approved](docs/releasing.md) applies to every project.
 
-3. To receive updates, add `.github/gantryline.yml`:
+3. Optionally skip repeated tests on `main`. Run `reuse-checks` in the CI workflow for `pull_request` and `push`, and name the jobs that `main` may skip. Jobs that `main` needs anyway, such as publishing images, stay without the condition.
+
+   ```yaml
+   jobs:
+     reuse:
+       runs-on: ubuntu-24.04
+       permissions:
+         contents: read
+         actions: read # find the run of the merged pull request
+         pull-requests: read # find the merged pull request
+       outputs:
+         reused: ${{ steps.reuse.outputs.reused }}
+       steps:
+         - id: reuse
+           uses: LeonHorner/gantryline/reuse-checks@<commit> # v1.0.0
+           with:
+             jobs: |
+               Tests
+
+     tests:
+       name: Tests
+       needs: reuse
+       if: needs.reuse.outputs.reused != 'true'
+   ```
+
+   The required check has to accept skipped jobs and needs `reuse` as well. If the content differs, or in any doubt, all jobs run. This needs squash merges that keep the pull request number in the title.
+
+4. To receive updates, add `.github/gantryline.yml`:
 
    ```yaml
    # true: an update merges itself once all required checks have passed.
@@ -104,7 +133,7 @@ Projects keep their own workflows and call these actions, so the names of their 
 
    Then install the GitHub App of this repository in the project ([setup](docs/setup.md)). `autoMerge` also needs "Allow auto-merge" in the project's settings and at least one required check.
 
-4. If the project uses Dependabot for GitHub Actions, add `LeonHorner/gantryline*` to its `ignore` list so that updates do not arrive twice.
+5. If the project uses Dependabot for GitHub Actions, add `LeonHorner/gantryline*` to its `ignore` list so that updates do not arrive twice.
 
 The app only reaches projects of the account it belongs to. In other accounts, let Dependabot update the pinned references, or run your own copy of this repository.
 

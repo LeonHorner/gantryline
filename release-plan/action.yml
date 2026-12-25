@@ -13,6 +13,9 @@ inputs:
   ci-check:
     description: Name of the check that must have succeeded for the commit
     default: ci
+  ci-timeout-minutes:
+    description: How long to wait for a check that is still running
+    default: '30'
 outputs:
   version:
     description: Version to publish, for example 1.2.0 or 1.2.0-beta.1
@@ -28,18 +31,14 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         CI_CHECK: ${{ inputs.ci-check }}
+        CI_TIMEOUT_MINUTES: ${{ inputs.ci-timeout-minutes }}
         TRIGGERING_ACTOR: ${{ github.triggering_actor }}
       run: |
         if [ "$GITHUB_REF" != refs/heads/main ] || [ "$TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
           echo "::error::Only the repository owner releases, and only from main."
           exit 1
         fi
-        conclusion=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-          -f check_name="$CI_CHECK" -f filter=latest --jq '.check_runs[0].conclusion // "pending"')
-        if [ "$conclusion" != success ]; then
-          echo "::error::The check '$CI_CHECK' for $GITHUB_SHA is '$conclusion'. Release again once it has succeeded on main."
-          exit 1
-        fi
+        bash "$GITHUB_ACTION_PATH/require-ci.sh"
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '26'
