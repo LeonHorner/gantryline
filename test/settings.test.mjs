@@ -25,6 +25,8 @@ function standard() {
       security_and_analysis: { secret_scanning: { status: 'enabled' }, secret_scanning_push_protection: { status: 'enabled' } },
     },
     [`${PATH}/contents/.github/gantryline.yml`]: 404,
+    [`${PATH}/actions/permissions`]: { enabled: true, allowed_actions: 'all', sha_pinning_required: true },
+    [`${PATH}/immutable-releases`]: { enabled: true },
     [`${PATH}/actions/permissions/workflow`]: { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
     [`${PATH}/vulnerability-alerts`]: null,
     [`${PATH}/automated-security-fixes`]: { enabled: true },
@@ -43,7 +45,7 @@ function standard() {
           type: 'pull_request',
           parameters: { allowed_merge_methods: ['squash'], dismiss_stale_reviews_on_push: true, required_review_thread_resolution: true, required_approving_review_count: 1 },
         },
-        { type: 'required_status_checks', parameters: { required_status_checks: [check('ci'), check('pr-title'), check('own')], strict_required_status_checks_policy: true } },
+        { type: 'required_status_checks', parameters: { required_status_checks: [check('ci'), check('pr-title'), check('own')], strict_required_status_checks_policy: false } },
       ],
     },
     [`${PATH}/rulesets/2`]: {
@@ -84,6 +86,8 @@ test('sets only the settings that differ', async () => {
   const answers = standard();
   Object.assign(answers[PATH], { squash_merge_commit_message: 'BLANK', allow_update_branch: false });
   answers[PATH].security_and_analysis.secret_scanning_push_protection.status = 'disabled';
+  answers[`${PATH}/actions/permissions`] = { enabled: true, allowed_actions: 'selected', sha_pinning_required: false };
+  answers[`${PATH}/immutable-releases`] = { enabled: false };
   answers[`${PATH}/vulnerability-alerts`] = 404;
   answers[`${PATH}/automated-security-fixes`] = { enabled: false };
   answers[`${PATH}/private-vulnerability-reporting`] = { enabled: false };
@@ -92,7 +96,9 @@ test('sets only the settings that differ', async () => {
   const { sent, labels } = await run(answers);
   assert.deepEqual(sent, [
     ['PATCH', '', { allow_update_branch: true, squash_merge_commit_message: 'PR_BODY' }],
+    ['PUT', '/actions/permissions', { enabled: true, allowed_actions: 'selected', sha_pinning_required: true }],
     ['PUT', '/actions/permissions/workflow', { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false }],
+    ['PUT', '/immutable-releases', undefined],
     ['PUT', '/vulnerability-alerts', undefined],
     ['PUT', '/automated-security-fixes', undefined],
     ['PATCH', '', { security_and_analysis: { secret_scanning_push_protection: { status: 'enabled' } } }],
@@ -107,6 +113,7 @@ test('adds missing rules to the existing ruleset and keeps everything else in it
   const ruleset = answers[`${PATH}/rulesets/1`];
   const [deletion, , pullRequest, checks] = ruleset.rules;
   pullRequest.parameters.dismiss_stale_reviews_on_push = false;
+  checks.parameters.strict_required_status_checks_policy = true;
   checks.parameters.required_status_checks = [check('own'), check('ci')];
   ruleset.rules = [deletion, { type: 'required_linear_history' }, pullRequest, checks];
   const { sent } = await run(answers);
@@ -119,7 +126,7 @@ test('adds missing rules to the existing ruleset and keeps everything else in it
           deletion,
           { type: 'required_linear_history' },
           { type: 'pull_request', parameters: { ...pullRequest.parameters, dismiss_stale_reviews_on_push: true } },
-          { type: 'required_status_checks', parameters: { ...checks.parameters, required_status_checks: [check('own'), check('ci'), check('pr-title')] } },
+          { type: 'required_status_checks', parameters: { required_status_checks: [check('own'), check('ci'), check('pr-title')], strict_required_status_checks_policy: false } },
           { type: 'non_fast_forward' },
         ],
       },

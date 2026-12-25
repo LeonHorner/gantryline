@@ -59,12 +59,23 @@ export async function compare(client, name) {
     change(differs.map(([key, value]) => `${key}: ${repository[key]} -> ${value}`).join('\n'), 'PATCH', path, Object.fromEntries(differs));
   }
 
+  await whenAvailable('Rules for actions', async () => {
+    const { enabled, allowed_actions, sha_pinning_required } = await client.request('GET', `${path}/actions/permissions`);
+    if (enabled && !sha_pinning_required) {
+      const body = { enabled, allowed_actions, sha_pinning_required: true };
+      change('Actions have to be pinned to a full commit SHA', 'PUT', `${path}/actions/permissions`, body);
+    }
+  });
+
   await whenAvailable('Workflow permissions', async () => {
     const current = await client.request('GET', `${path}/actions/permissions/workflow`);
     if (Object.entries(WORKFLOW).some(([key, value]) => current[key] !== value)) {
       change('Workflows get a read-only token by default and cannot approve pull requests', 'PUT', `${path}/actions/permissions/workflow`, WORKFLOW);
     }
   });
+
+  const immutable = await client.find(`${path}/immutable-releases`);
+  if (!immutable?.enabled) change('Published releases cannot be changed any more', 'PUT', `${path}/immutable-releases`);
 
   try {
     await client.request('GET', `${path}/vulnerability-alerts`);
@@ -170,7 +181,11 @@ function missingParameters(wanted, { parameters }) {
   if (wanted.type === 'required_status_checks') {
     const present = parameters.required_status_checks;
     const missing = wanted.parameters.required_status_checks.filter(({ context }) => !present.some(check => check.context === context));
-    return missing.length === 0 ? {} : { required_status_checks: [...present, ...missing] };
+    return {
+      ...(missing.length > 0 && { required_status_checks: [...present, ...missing] }),
+      // The merge into the default branch is tested there, so branches do not have to be updated first.
+      ...(parameters.strict_required_status_checks_policy && { strict_required_status_checks_policy: false }),
+    };
   }
   return {};
 }
