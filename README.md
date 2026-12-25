@@ -1,6 +1,6 @@
 # Gantryline
 
-Release flow and pull request checks for GitHub repositories, as ready-made actions, and shared rules for coding agents. Your project keeps its own workflows, builds and checks, and takes the parts it needs.
+Release flow and pull request checks for GitHub repositories, as ready-made actions, shared rules for coding agents, and a script for repository settings. Your project keeps its own workflows, builds and checks, and takes the parts it needs.
 
 ## What it offers
 
@@ -157,6 +157,34 @@ The folder [`shared`](shared) contains rules and skills that do not depend on a 
 | [`sync-skills.mjs`](shared/sync-skills.mjs) | `.agents/sync-skills.mjs` | Makes the skills available to Claude Code; run it with `--check` in your CI |
 
 Add a `PROJECT.md` next to each shared skill with what is special in your project, such as test commands or your users' top tasks. The shared text then stays unchanged, and a newer version can simply replace it. Your own rules in `AGENTS.md` stand outside the markers and win over the shared ones.
+
+## Repository settings
+
+A script compares the settings of a repository with a common standard, shows the differences and changes them after you confirm. It needs Node 26, admin access and either the [GitHub CLI](https://cli.github.com) with a login or a token in `GITHUB_TOKEN`.
+
+```sh
+git clone https://github.com/LeonHorner/gantryline && cd gantryline
+npm run setup
+npm run settings -- <owner>/<repository>
+```
+
+| Area | Standard |
+| --- | --- |
+| Merging | Squash only, with the title and description of the pull request as commit message; auto-merge allowed; branches are deleted after the merge |
+| Default branch | Changes only through pull requests with resolved conversations and the required checks; no force-push, no deletion |
+| Release tags `v*` | Cannot be changed or deleted |
+| Workflows | Read-only token by default; they cannot approve pull requests |
+| Security | Dependabot alerts and security updates, secret scanning with push protection, private vulnerability reporting, CodeQL |
+
+The script only adds what is missing: your other rules, rulesets and exceptions stay. It names features that GitHub does not offer for the repository, such as CodeQL for many private ones. Set what differs in your project in `.github/gantryline.yml`:
+
+```yaml
+settings:
+  checks: [ci] # required checks, by default ci and pr-title
+  codeql: [actions, javascript-typescript] # or false; by default GitHub chooses the languages
+```
+
+Require a check only once it runs on every pull request, otherwise nothing can be merged.
 
 ## Stay up to date
 

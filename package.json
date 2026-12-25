@@ -7,6 +7,7 @@
   },
   "scripts": {
     "setup": "npm ci --ignore-scripts --prefix release-plan && npm ci --ignore-scripts --prefix distribute",
+    "settings": "node settings/run.mjs",
     "test": "node --test test/*.test.mjs"
   }
 }
