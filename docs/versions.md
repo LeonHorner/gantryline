@@ -17,5 +17,5 @@ The first release is v1.0.0; its approval follows from the largest change so far
 A release stops before anything is built if
 
 - someone other than the repository owner starts it, or it is not started on `main`,
-- the `ci` check of the commit has failed, or has not finished after 30 minutes,
+- the `ci` check of the commit has failed, or no CI ran for the commit. While the CI is still running, the release waits for it,
 - there is nothing to release, or the approval is missing.

@@ -57,10 +57,10 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # waits up to 30 minutes for a running CI
     permissions:
       contents: read
       checks: read # read the CI result of the commit
+      actions: read # see whether the CI is still running
     outputs:
       version: ${{ steps.plan.outputs.version }}
     steps:

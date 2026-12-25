@@ -13,9 +13,6 @@ inputs:
   ci-check:
     description: Name of the check that must have succeeded for the commit
     default: ci
-  ci-timeout-minutes:
-    description: How long to wait for a check that is still running
-    default: '30'
 outputs:
   version:
     description: Version to publish, for example 1.2.0 or 1.2.0-beta.1
@@ -31,7 +28,6 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         CI_CHECK: ${{ inputs.ci-check }}
-        CI_TIMEOUT_MINUTES: ${{ inputs.ci-timeout-minutes }}
         TRIGGERING_ACTOR: ${{ github.triggering_actor }}
       run: |
         if [ "$GITHUB_REF" != refs/heads/main ] || [ "$TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then

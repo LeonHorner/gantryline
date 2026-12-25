@@ -27,11 +27,10 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # waits up to 30 minutes for a running CI
     permissions:
       contents: write # create the tag and the GitHub Release
       checks: read # read the CI result of the commit
-      actions: write # start the distribution
+      actions: write # see whether the CI is still running, start the distribution
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
