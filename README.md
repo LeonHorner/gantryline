@@ -172,7 +172,7 @@ npm run settings -- <owner>/<repository>
 | Area | Standard |
 | --- | --- |
 | Merging | Squash only, with the title and description of the pull request as commit message; auto-merge allowed; branches are deleted after the merge |
-| Default branch | Changes only through pull requests with resolved conversations and the required checks, without updating the branch first; no force-push, no deletion |
+| Default branch | Changes only through pull requests with resolved conversations, the required checks and no new CodeQL findings of high severity, without updating the branch first; no force-push, no deletion |
 | Releases | Tags `v*` cannot be changed or deleted; published releases are immutable |
 | Workflows | Actions have to be pinned to a full commit SHA; read-only token by default; they cannot approve pull requests |
 | Security | Dependabot alerts and security updates, secret scanning with push protection, private vulnerability reporting, CodeQL |

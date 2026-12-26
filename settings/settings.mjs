@@ -27,6 +27,11 @@ const PULL_REQUEST = {
     required_review_thread_resolution: true,
   },
 };
+/** New findings in a pull request block it. GitHub waits for the result of CodeQL before the merge. */
+const CODE_SCANNING = {
+  type: 'code_scanning',
+  parameters: { code_scanning_tools: [{ tool: 'CodeQL', security_alerts_threshold: 'high_or_higher', alerts_threshold: 'errors' }] },
+};
 /** Applied to an existing rule. Everything else in it, such as the number of approvals, stays. */
 const PULL_REQUEST_MINIMUM = ['allowed_merge_methods', 'dismiss_stale_reviews_on_push', 'required_review_thread_resolution'];
 
@@ -102,9 +107,11 @@ export async function compare(client, name) {
     if (!enabled) change('Private vulnerability reporting: on', 'PUT', `${path}/private-vulnerability-reporting`);
   }
 
+  let hasCodeql = false;
   if (settings.codeql !== false) {
     await whenAvailable('CodeQL', async () => {
       const current = await client.request('GET', `${path}/code-scanning/default-setup`);
+      hasCodeql = true;
       const languages = settings.codeql === true ? [] : settings.codeql;
       const missing = languages.filter(language => !current.languages?.includes(language));
       if (current.state !== 'configured' || missing.length > 0) {
@@ -117,11 +124,11 @@ export async function compare(client, name) {
     });
   }
 
-  await compareRulesets({ client, path, branch: repository.default_branch, checks: settings.checks, change, unavailable });
+  await compareRulesets({ client, path, branch: repository.default_branch, checks: settings.checks, hasCodeql, change, unavailable });
   return { changes, unavailable };
 }
 
-async function compareRulesets({ client, path, branch, checks, change, unavailable }) {
+async function compareRulesets({ client, path, branch, checks, hasCodeql, change, unavailable }) {
   let list;
   try {
     list = await client.request('GET', `${path}/rulesets?includes_parents=false&per_page=100`);
@@ -137,7 +144,13 @@ async function compareRulesets({ client, path, branch, checks, change, unavailab
     parameters: { required_status_checks: checks.map(context => ({ context, integration_id: GITHUB_ACTIONS })), strict_required_status_checks_policy: false },
   };
   const standard = [
-    { name: 'main', target: 'branch', ref: '~DEFAULT_BRANCH', sameAs: `refs/heads/${branch}`, rules: [DELETION, FORCE_PUSH, PULL_REQUEST, requiredChecks] },
+    {
+      name: 'main',
+      target: 'branch',
+      ref: '~DEFAULT_BRANCH',
+      sameAs: `refs/heads/${branch}`,
+      rules: [DELETION, FORCE_PUSH, PULL_REQUEST, requiredChecks, ...(hasCodeql ? [CODE_SCANNING] : [])],
+    },
     { name: 'release-tags', target: 'tag', ref: 'refs/tags/v*', rules: [DELETION, FORCE_PUSH, { type: 'update' }] },
   ];
   for (const { name, target, ref, sameAs, rules } of standard) {
@@ -171,7 +184,7 @@ async function compareRulesets({ client, path, branch, checks, change, unavailab
   }
 }
 
-const display = value => (Array.isArray(value) ? value.map(entry => entry.context ?? entry).join(', ') : String(value));
+const display = value => (Array.isArray(value) ? value.map(entry => entry.context ?? entry.tool ?? entry).join(', ') : String(value));
 
 function missingParameters(wanted, { parameters }) {
   if (wanted.type === 'pull_request') {
@@ -187,6 +200,11 @@ function missingParameters(wanted, { parameters }) {
       // The merge into the default branch is tested there, so branches do not have to be updated first.
       ...(parameters.strict_required_status_checks_policy && { strict_required_status_checks_policy: false }),
     };
+  }
+  if (wanted.type === 'code_scanning') {
+    const present = parameters.code_scanning_tools;
+    const missing = wanted.parameters.code_scanning_tools.filter(({ tool }) => !present.some(entry => entry.tool === tool));
+    return missing.length > 0 ? { code_scanning_tools: [...present, ...missing] } : {};
   }
   return {};
 }
