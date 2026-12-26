@@ -6,6 +6,8 @@ import { compare } from '../settings/settings.mjs';
 const PATH = '/repos/owner/project';
 const failure = status => Object.assign(new Error(`GitHub answered with status ${status}.`), { status });
 const check = context => ({ context, integration_id: 15368 });
+const tool = name => ({ tool: name, security_alerts_threshold: 'high_or_higher', alerts_threshold: 'errors' });
+const codeScanning = (...names) => ({ type: 'code_scanning', parameters: { code_scanning_tools: names.map(tool) } });
 
 // Always sent together, because GitHub rejects the squash message without the squash title.
 const merging = {
@@ -51,6 +53,7 @@ function standard() {
           parameters: { allowed_merge_methods: ['squash'], dismiss_stale_reviews_on_push: true, required_review_thread_resolution: true, required_approving_review_count: 1 },
         },
         { type: 'required_status_checks', parameters: { required_status_checks: [check('ci'), check('pr-title'), check('own')], strict_required_status_checks_policy: false } },
+        codeScanning('CodeQL'),
       ],
     },
     [`${PATH}/rulesets/2`]: {
@@ -133,11 +136,33 @@ test('adds missing rules to the existing ruleset and keeps everything else in it
           { type: 'pull_request', parameters: { ...pullRequest.parameters, dismiss_stale_reviews_on_push: true } },
           { type: 'required_status_checks', parameters: { required_status_checks: [check('own'), check('ci'), check('pr-title')], strict_required_status_checks_policy: false } },
           { type: 'non_fast_forward' },
+          codeScanning('CodeQL'),
         ],
       },
     ],
   ]);
 });
+
+test('findings of CodeQL block a pull request next to the other tools of a project', async () => {
+  const answers = standard();
+  const { rules } = answers[`${PATH}/rulesets/1`];
+  rules[rules.length - 1] = codeScanning('Own scanner');
+  const { sent, labels } = await run(answers);
+  assert.deepEqual(sent[0][2].rules.at(-1), codeScanning('Own scanner', 'CodeQL'));
+  assert.deepEqual(labels, ['Ruleset "Protect main": code_scanning_tools: Own scanner -> Own scanner, CodeQL']);
+});
+
+for (const [reason, change] of [
+  ['the project turns it off', answers => (answers[`${PATH}/contents/.github/gantryline.yml`] = config('settings:\n  codeql: false\n'))],
+  ['GitHub does not offer it', answers => (answers[`${PATH}/code-scanning/default-setup`] = 403)],
+]) {
+  test(`without CodeQL no pull request waits for it: ${reason}`, async () => {
+    const answers = standard();
+    answers[`${PATH}/rulesets/1`].rules.pop();
+    change(answers);
+    assert.deepEqual((await run(answers)).sent, []);
+  });
+}
 
 test('a separate ruleset for approvals stays as it is', async () => {
   const answers = standard();
@@ -161,7 +186,7 @@ test('creates missing rulesets, and a disabled one does not count', async () => 
     ['POST', '/rulesets', 'main', 'branch', ['~DEFAULT_BRANCH']],
     ['POST', '/rulesets', 'release-tags', 'tag', ['refs/tags/v*']],
   ]);
-  assert.deepEqual(sent[0][2].rules.at(-1).parameters.required_status_checks, [check('build')]);
+  assert.deepEqual(sent[0][2].rules.find(({ type }) => type === 'required_status_checks').parameters.required_status_checks, [check('build')]);
 });
 
 test('names what GitHub does not offer for the repository and goes on', async () => {
