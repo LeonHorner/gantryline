@@ -6,8 +6,8 @@ on:
       channel:
         description: stable is offered to all projects, beta only publishes a pre-release
         type: choice
-        options: [stable, beta]
-        default: stable
+        options: [beta, stable]
+        default: beta
       allow_minor:
         description: Approve a minor release
         type: boolean
