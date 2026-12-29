@@ -44,8 +44,10 @@ async function planFrom(cwd, { cwd: checkout, env: { GH_TOKEN, GITHUB_TOKEN, ...
   );
   if (!result) throw new Error('Nothing to release: no feat, fix or perf since the last release.');
 
-  const { nextRelease } = result;
-  assertApproved(nextRelease.type, env);
+  const { lastRelease, nextRelease } = result;
+  // The first release is always 1.0.0, whatever the commits say. Its betas need no approval.
+  if (lastRelease.version) assertApproved(nextRelease.type, env);
+  else if (env.CHANNEL === 'stable') assertApproved('major', env);
   const tags = (...filter) =>
     execFileSync('git', ['tag', '--list', 'v*', ...filter], { cwd, encoding: 'utf8' }).split('\n').filter(Boolean);
   const version = channelVersion(env.CHANNEL, nextRelease.version, tags(), tags('--points-at', 'HEAD'));
