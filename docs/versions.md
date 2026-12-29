@@ -9,7 +9,7 @@
 | `feat!: …` or a `BREAKING CHANGE:` footer in capitals | major, needs `allow-major` |
 | everything else | none |
 
-The first release is v1.0.0; its approval follows from the largest change so far. Betas need the same approval as stable releases.
+The first release is v1.0.0 whatever the titles say. It always needs `allow-major`, its betas need no approval, also after breaking changes. After that, betas need the same approval as stable releases.
 
 - **stable** publishes for example `v1.1.0` as the latest release.
 - **beta** publishes a pre-release such as `v1.1.0-beta.1` and counts up. It influences neither the version nor the notes of the stable release.

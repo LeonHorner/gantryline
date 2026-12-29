@@ -95,6 +95,20 @@ test('plans betas with approval and with their own heading', async t => {
   assert.match(result.notes, /^## 2\.0\.0-beta\.2\n/u);
 });
 
+test('the first stable release needs the major approval, its betas none, whatever the changes', async t => {
+  const repo = repository(t);
+  const minor = { ALLOW_MINOR: 'true' };
+  const major = { ALLOW_MAJOR: 'true' };
+  repo.commit('feat: first');
+  await assert.rejects(repo.plan({ CHANNEL: 'stable', ...minor }), /allow_major/u);
+  assert.equal((await repo.plan({ CHANNEL: 'beta' })).version, '1.0.0-beta.1');
+  repo.commit('feat!: replace', 'v1.0.0-beta.1');
+  repo.commit('fix: replace more\n\nBREAKING CHANGE: old data is lost');
+  assert.equal((await repo.plan({ CHANNEL: 'beta' })).version, '1.0.0-beta.2');
+  await assert.rejects(repo.plan({ CHANNEL: 'stable', ...minor }), /allow_major/u);
+  assert.equal((await repo.plan({ CHANNEL: 'stable', ...major })).version, '1.0.0');
+});
+
 test('a merge during the release neither stops nor changes it', async t => {
   const repo = repository(t);
   repo.commit('feat: first', 'v1.0.0');
